@@ -1,0 +1,153 @@
+<UserControl x:Class="WarpXray.Views.ServersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid Margin="24,20,24,22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel>
+                <TextBlock Text="СЕРВЕРЫ" Style="{StaticResource Eyebrow}" />
+                <TextBlock Text="Подписки и серверы" Style="{StaticResource H1}" Margin="0,4,0,0" />
+                <TextBlock Text="Пинг считается через WARP: если он выключен, приложение поднимет его само. Лучшие серверы поднимаются наверх."
+                           Style="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Orientation="Horizontal">
+                <CheckBox x:Name="NoWarpBox" Content="Без WARP" VerticalAlignment="Center" Margin="0,0,12,0"
+                          Checked="NoWarp_Changed" Unchecked="NoWarp_Changed"
+                          ToolTip="Поднимать только узел подписки: xray слушает socks 127.0.0.1:10808, без WARP и TUN. Перехвата трафика нет." />
+                <Button Content="Пинг серверов" Style="{StaticResource PrimaryButton}" Click="Ping_Click" />
+            </StackPanel>
+        </Grid>
+
+        <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,16,0,0" Padding="16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="238" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Подписки -->
+                <Border Style="{StaticResource InnerCard}" Padding="12">
+                    <StackPanel>
+                        <TextBlock Text="ПОДПИСКИ" Style="{StaticResource Eyebrow}" FontSize="9" />
+
+                        <Grid Margin="0,9,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button Content="+" Style="{StaticResource PrimaryButton}" Padding="0,6" FontSize="13"
+                                    Margin="0,0,6,0" Click="AddSub_Click" ToolTip="Добавить подписку" />
+                            <Button Grid.Column="1" Content="↻" Style="{StaticResource GhostButton}"
+                                    Padding="0,6" FontSize="13" Margin="0,0,6,0" Click="RefreshSub_Click"
+                                    ToolTip="Обновить выбранную подписку" />
+                            <Button Grid.Column="2" Content="×" Style="{StaticResource DangerButton}"
+                                    Padding="0,6" FontSize="13" Click="DeleteSub_Click"
+                                    ToolTip="Удалить выбранную подписку" />
+                        </Grid>
+
+                        <Button x:Name="SubAutoBtn" Style="{StaticResource LinkButton}" Margin="0,9,0,0"
+                                Click="SubAuto_Click" ToolTip="Открыть настройки автообновления">
+                            <TextBlock x:Name="SubAutoText" FontSize="10.5" MaxWidth="208" TextWrapping="Wrap"
+                                       Foreground="{StaticResource Accent}" />
+                        </Button>
+
+                        <ListBox x:Name="SubList" Margin="-6,8,-6,0" MaxHeight="300" SelectionChanged="Sub_Changed">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding SubMeta}" FontSize="10" Margin="0,2,0,0"
+                                                   TextTrimming="CharacterEllipsis">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SubFailed}" Value="True">
+                                                            <Setter Property="Foreground" Value="{StaticResource Err}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+                </Border>
+
+                <!-- Серверы -->
+                <Grid Grid.Column="1" Margin="16,0,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock x:Name="PingText" Style="{StaticResource Muted}" FontSize="11.5"
+                               TextWrapping="Wrap" />
+
+                    <Grid Grid.Row="1" Margin="6,10,8,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="82" />
+                            <ColumnDefinition Width="104" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="СЕРВЕР" Style="{StaticResource ColHead}" FontSize="9.5" />
+                        <TextBlock Grid.Column="1" Text="ПИНГ" Style="{StaticResource ColHead}" FontSize="9.5" TextAlignment="Right" />
+                        <TextBlock Grid.Column="2" Text="ДЕЙСТВИЕ" Style="{StaticResource ColHead}" FontSize="9.5" TextAlignment="Center" />
+                    </Grid>
+
+                    <ListBox x:Name="NodeList" Grid.Row="2" Margin="0,0,-4,-4" SelectionChanged="Node_Changed"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid MinHeight="44">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="34" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="82" />
+                                        <ColumnDefinition Width="104" />
+                                    </Grid.ColumnDefinitions>
+                                    <Image Source="{Binding FlagImage}" Width="25" Height="17" VerticalAlignment="Center" Margin="0,0,7,0" />
+                                    <StackPanel Grid.Column="1" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Muted}" FontSize="10.5" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="{Binding PingText}" FontFamily="{StaticResource MonoFont}"
+                                               FontSize="11.5" VerticalAlignment="Center" TextAlignment="Right" Margin="0,0,10,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding PingOk}" Value="True">
+                                                        <Setter Property="Foreground" Value="{StaticResource Ok}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <Button Grid.Column="3" Content="Подключить" Style="{StaticResource GhostButton}"
+                                            Foreground="{StaticResource Accent}" FontSize="10.5" Padding="8,4"
+                                            HorizontalAlignment="Center" Click="ConnectNode_Click" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

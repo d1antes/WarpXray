@@ -1,0 +1,220 @@
+<UserControl x:Class="WarpXray.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,22,28,28">
+
+            <Grid>
+                <StackPanel>
+                    <TextBlock Text="05  /  УПРАВЛЕНИЕ КОНТУРОМ" Style="{StaticResource Eyebrow}" />
+                    <TextBlock Text="Настройки" Style="{StaticResource H1}" Margin="0,5,0,0" />
+                    <TextBlock Text="Ядра, обновления, подписки и поведение подключения"
+                               Style="{StaticResource Muted}" Margin="0,5,0,0" />
+                </StackPanel>
+                <Button Content="Сохранить" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right"
+                        VerticalAlignment="Center" Width="138" Click="Save_Click" />
+            </Grid>
+
+            <Border Style="{StaticResource Card}" Margin="0,18,0,0">
+                <StackPanel>
+                    <TextBlock Text="Ядра" Style="{StaticResource H2}" />
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,3,0,0" TextWrapping="Wrap"
+                               Text="Приложение только запускает проверенные бинарники. WARP/AWG работает как outbound wireguard + amnezia-wg-option внутри mihomo, отдельное ядро AWG не требуется." />
+
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="104" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="mihomo" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <TextBox x:Name="MihomoPathBox" Grid.Column="1" />
+                        <Button Grid.Column="2" Content="Обзор" Style="{StaticResource GhostButton}" Tag="mihomo"
+                                Margin="8,0,0,0" Click="Browse_Click" />
+                        <Button Grid.Column="3" Content="Проверить" Style="{StaticResource GhostButton}" Tag="mihomo"
+                                Margin="8,0,0,0" Click="CheckOne_Click" />
+                    </Grid>
+
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="104" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="xray" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <TextBox x:Name="XrayPathBox" Grid.Column="1" />
+                        <Button Grid.Column="2" Content="Обзор" Style="{StaticResource GhostButton}" Tag="xray"
+                                Margin="8,0,0,0" Click="Browse_Click" />
+                        <Button Grid.Column="3" Content="Проверить" Style="{StaticResource GhostButton}" Tag="xray"
+                                Margin="8,0,0,0" Click="CheckOne_Click" />
+                    </Grid>
+
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="104" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="AWG (опц.)" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <TextBox x:Name="AwgPathBox" Grid.Column="1" />
+                        <Button Grid.Column="2" Content="Обзор" Style="{StaticResource GhostButton}" Tag="awg"
+                                Margin="8,0,0,0" Click="Browse_Click" />
+                        <Button Grid.Column="3" Content="Проверить" Style="{StaticResource GhostButton}" Tag="awg"
+                                Margin="8,0,0,0" Click="CheckOne_Click" />
+                    </Grid>
+
+                    <TextBlock x:Name="CoreStatusText" Style="{StaticResource Mono}" Margin="0,12,0,0"
+                               TextWrapping="Wrap" Text="Проверка ещё не выполнялась." />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button Content="Проверить все ядра" Style="{StaticResource GhostButton}"
+                                Click="CheckCores_Click" />
+                        <TextBlock x:Name="TunText" Style="{StaticResource Muted}" VerticalAlignment="Center"
+                                   Margin="12,0,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="Обновления ядер и warpscout" Style="{StaticResource H2}" />
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,3,0,0" TextWrapping="Wrap"
+                               Text="Проверка официальных релизов Mihomo, Xray и warpscout. Новый бинарник запускается и проверяется, старая версия сохраняется в cores\backup; при сбое — откат." />
+
+                    <TextBlock x:Name="UpdateStatusText" Style="{StaticResource Mono}" Margin="0,10,0,0"
+                               TextWrapping="Wrap" Text="Не проверялось." />
+
+                    <WrapPanel Margin="0,10,0,0">
+                        <Button Content="Проверить обновления" Style="{StaticResource GhostButton}"
+                                Margin="0,0,8,8" Click="CheckUpdates_Click" />
+                        <Button Content="Установить доступные" Style="{StaticResource PrimaryButton}"
+                                Margin="0,0,8,8" Click="InstallUpdates_Click" />
+                    </WrapPanel>
+
+                    <CheckBox x:Name="AutoCheckUpdatesBox" Style="{StaticResource Switch}" Content="Проверять при запуске (раз в сутки)"
+                              Margin="0,8,0,0" />
+                    <CheckBox x:Name="AutoInstallUpdatesBox" Style="{StaticResource Switch}"
+                              Content="Устанавливать автоматически (только когда ядро остановлено)" Margin="0,8,0,0" />
+
+                    <TextBlock x:Name="PortableText" Style="{StaticResource Muted}" Margin="0,10,0,0"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="Подписки" Style="{StaticResource H2}" />
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,3,0,0" TextWrapping="Wrap"
+                               Text="Автообновление списков серверов: приложение само перезагружает подписки по расписанию. Сами подписки добавляются и удаляются на главной — блок «Подписки» слева от серверов. Текущее подключение при этом не прерывается." />
+
+                    <CheckBox x:Name="AutoSubsBox" Style="{StaticResource Switch}"
+                              Content="Обновлять подписки автоматически" Margin="0,14,0,0" />
+
+                    <Grid Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="170" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Интервал" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <ComboBox x:Name="SubIntervalBox" Grid.Column="1" Margin="12,0,0,0" />
+                        <Button Grid.Column="2" Content="Обновить все сейчас" Style="{StaticResource GhostButton}"
+                                HorizontalAlignment="Left" Margin="12,0,0,0" Click="RefreshSubs_Click" />
+                    </Grid>
+
+                    <TextBlock x:Name="SubStatusText" Style="{StaticResource Muted}" Margin="0,10,0,0"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="Порты для профилей-ссылок" Style="{StaticResource H2}" />
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,3,0,0" TextWrapping="Wrap"
+                               Text="Используются только для ссылок vless/vmess/trojan/ss, которые запускаются ядром xray. YAML-профили берут порты из своей конфигурации." />
+
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="SOCKS" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <TextBox x:Name="SocksPortBox" Grid.Column="1" Margin="10,0,24,0" />
+                        <TextBlock Grid.Column="2" Text="HTTP" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <TextBox x:Name="HttpPortBox" Grid.Column="3" Margin="10,0,0,0" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="Поведение при сбое" Style="{StaticResource H2}" />
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,3,0,0" TextWrapping="Wrap"
+                               Text="Если транспорт или локальный порт перестал отвечать, приложение не переключается на DIRECT незаметно." />
+
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="Политика" Style="{StaticResource Muted}" />
+                            <ComboBox x:Name="PolicyBox" Margin="0,6,0,0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Резервный профиль" Style="{StaticResource Muted}" />
+                            <ComboBox x:Name="FallbackBox" DisplayMemberPath="Name" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Grid>
+
+                    <CheckBox x:Name="KillSwitchBox" Style="{StaticResource Switch}" Content="Усиленный режим (kill switch на уровне приложения)"
+                              Margin="0,16,0,0" />
+                    <TextBlock Style="{StaticResource Muted}" Margin="26,4,0,0" TextWrapping="Wrap"
+                               Text="При обрыве ядра останавливает подключение и не возвращает трафик напрямую. Правила Windows Firewall приложение не создаёт и системный DNS не меняет." />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="Система" Style="{StaticResource H2}" />
+
+                    <CheckBox x:Name="AutoStartBox" Style="{StaticResource Switch}" Content="Запускать WarpXray при входе в Windows" Margin="0,14,0,0" />
+
+                    <CheckBox x:Name="AdminPromptBox" Style="{StaticResource Switch}"
+                              Content="Спрашивать про права администратора при запуске (нужно для TUN)"
+                              Margin="0,10,0,0" />
+
+                    <CheckBox x:Name="TrayBox" Style="{StaticResource Switch}"
+                              Content="Сворачивать в трей при закрытии (программа продолжает работать)"
+                              Margin="0,10,0,0" />
+                    <TextBlock Style="{StaticResource Muted}" Margin="26,4,0,0" TextWrapping="Wrap" FontSize="11.5"
+                               Text="По крестику окно прячется в трей, VPN остаётся подключённым. Выход — правой кнопкой по значку → «Выход»." />
+
+                    <TextBlock Text="Каталог данных" Style="{StaticResource Muted}" Margin="0,16,0,0" />
+                    <TextBlock x:Name="DataDirText" Style="{StaticResource Mono}" TextWrapping="Wrap" Margin="0,3,0,0" />
+
+                    <WrapPanel Margin="0,12,0,0">
+                        <Button Content="Открыть данные" Style="{StaticResource GhostButton}" Margin="0,0,8,8"
+                                Click="OpenData_Click" />
+                        <Button Content="Открыть логи" Style="{StaticResource GhostButton}" Margin="0,0,8,8"
+                                Click="OpenLogs_Click" />
+                        <Button Content="Открыть бэкапы" Style="{StaticResource GhostButton}" Margin="0,0,8,8"
+                                Click="OpenBackups_Click" />
+                        <Button Content="Перезапустить от администратора" Style="{StaticResource LinkButton}"
+                                Margin="0,0,8,8" Click="Admin_Click" />
+                    </WrapPanel>
+
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" TextWrapping="Wrap"
+                               Text="Резервные копии конфигураций создаются автоматически перед каждой записью и не удаляются приложением." />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

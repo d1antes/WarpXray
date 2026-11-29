@@ -1,0 +1,26 @@
+# Сборка и тесты
+src/**/bin/
+src/**/obj/
+out/
+.vs/
+*.user
+*.suo
+
+# Бинарники приложения в корне (собираются, в git не нужны)
+*.dll
+*.exe
+*.pdb
+WarpXray.deps.json
+WarpXray.runtimeconfig.json
+cores/
+
+# Рабочие данные и бэкапы
+data/
+portable.flag
+state-backup*.json
+*.old
+*.old-*
+
+# Служебное
+.qoder-input-images/
+*.log
