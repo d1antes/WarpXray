@@ -136,6 +136,7 @@ public partial class MainWindow : Window
         menu.Items.Add(MenuItem("Создать WARP-конфиг…", OpenWarpConfig));
         menu.Items.Add(MenuItem("Импорт WARP-конфига…", () => _ = ImportConfigAsync()));
         menu.Items.Add(MenuItem("Папка конфигов", () => OpenFolder(Paths.ConfigsDir)));
+        menu.Items.Add(MenuItem("Канал в Telegram", OpenTelegram));
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuItem("Маршрутизация", () => LoadView("routing")));
         menu.Items.Add(MenuItem("Настройки", () => LoadView("settings")));
@@ -226,6 +227,22 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             _state.Logs.Warn("routing", "Не удалось применить сохранённые правила: " + ex.Message);
+        }
+    }
+
+    private static void OpenTelegram()
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://t.me/dagneuxproxy")
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Не удалось открыть Telegram: " + ex.Message, "WarpXray",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 

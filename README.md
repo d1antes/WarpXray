@@ -91,6 +91,7 @@ docs/        — скриншоты
 ## Связь
 
 - Telegram: **[t.me/dagneuxproxy](https://t.me/dagneuxproxy)** — обновления, вопросы, баги.
+  Ссылка есть и в приложении: **«Ещё → Канал в Telegram»**.
 - Issues: [github.com/d1antes/WarpXray/issues](https://github.com/d1antes/WarpXray/issues)
 
 ## Лицензия
