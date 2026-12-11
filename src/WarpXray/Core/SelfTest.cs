@@ -470,11 +470,14 @@ rules:
             var listeners = await diag.GetListenersAsync().ConfigureAwait(false);
             Check("PowerShell: слушающие порты", listeners.Count > 0, $"портов: {listeners.Count}");
 
-            if (listeners.Count > 0)
-            {
-                var port = listeners[0].LocalPort;
-                Check($"TCP-проверка 127.0.0.1:{port}", CoreLocator.IsPortOpen(port), "");
-            }
+            // TCP-пробу проверяем на своём слушателе: чужой порт из списка может быть
+            // занят сервисом, который не принимает с loopback, и тест падал бы зря.
+            var probePort = CoreLocator.FindFreePort(0);
+            var probeListener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, probePort);
+            probeListener.Start();
+            var probeSeen = CoreLocator.IsPortOpen(probePort);
+            probeListener.Stop();
+            Check("TCP-проба порта (loopback)", probeSeen, probeSeen ? "" : $"порт {probePort} не отвечает");
 
             // ---------- маскирование ----------
             const string secret = "private-key: \"REALSECRETKEYVALUE1234567890\"";
