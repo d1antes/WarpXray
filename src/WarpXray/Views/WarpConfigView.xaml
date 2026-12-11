@@ -50,12 +50,26 @@
                         <StackPanel>
                             <TextBlock Text="2. Сканирование" Style="{StaticResource H2}" />
                             <WrapPanel Margin="0,10,0,0">
-                                <Button x:Name="ScanBtn" Content="Сканировать (awg)" Style="{StaticResource PrimaryButton}"
+                                <TextBlock Text="Протокол" Style="{StaticResource Muted}" VerticalAlignment="Center"
+                                           Margin="0,0,8,0" />
+                                <ComboBox x:Name="ProtoBox" Width="235" SelectionChanged="Proto_Changed">
+                                    <ComboBoxItem Tag="awg" Content="awg — AmneziaWG" />
+                                    <ComboBoxItem Tag="awg31" Content="awg31 — AmneziaWG 3.1" />
+                                    <ComboBoxItem Tag="masque" Content="masque — CONNECT-IP" />
+                                </ComboBox>
+                            </WrapPanel>
+                            <CheckBox x:Name="JunkAutoBox" Style="{StaticResource Switch}" Margin="0,12,0,0"
+                                      Content="Если WARP не отвечает — подобрать параметры обхода (find-junk)"
+                                      Checked="JunkAuto_Changed" Unchecked="JunkAuto_Changed" />
+                            <TextBlock x:Name="JunkText" Style="{StaticResource Muted}" FontSize="11.5"
+                                       Margin="0,6,0,0" TextWrapping="Wrap" />
+                            <WrapPanel Margin="0,10,0,0">
+                                <Button x:Name="ScanBtn" Content="Сканировать" Style="{StaticResource PrimaryButton}"
                                         Margin="0,0,8,0" Click="Scan_Click" />
                                 <TextBlock x:Name="ScanStatus" Style="{StaticResource Muted}" VerticalAlignment="Center"
                                            TextWrapping="Wrap" MaxWidth="380" />
                             </WrapPanel>
-                            <TextBlock Text="Скан идёт 1–3 минуты: warpscout поднимает туннели и меряет задержку внутри них."
+                            <TextBlock Text="Скан идёт 1–3 минуты: warpscout поднимает туннели и меряет задержку внутри них. Если дефолтные параметры обхода заблокированы, приложение один раз подберёт рабочие (это ещё 1–2 минуты) и запомнит их."
                                        Style="{StaticResource Muted}" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>

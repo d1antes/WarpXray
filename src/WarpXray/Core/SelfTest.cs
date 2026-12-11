@@ -438,6 +438,32 @@ rules:
                 generatedWarp.Contains("MATCH,AWG", StringComparison.Ordinal) &&
                 !generatedWarp.Contains("MATCH,Cloudflare", StringComparison.Ordinal),
                 "AWG + socks AWG-PROXY");
+            // ---------- подбор параметров обхода ----------
+            var junk = WarpscoutService.ParseJunkCommand(
+                "Attempt 1: jc=6 jmin=43 jmax=103  14/14 working\n" +
+                "warpscout.exe scan -proto awg -jc 6 -jmin 43 -jmax 103 -i1 \"<b 0x11><r 2>\"");
+
+            Check("WARP: разбор find-junk",
+                junk is { Jc: 6, Jmin: 43, Jmax: 103 } && junk.I1 == "<b 0x11><r 2>",
+                junk == null ? "не разобрано" : $"jc {junk.Jc} · {junk.Jmin}–{junk.Jmax} · i1 {(junk.I1.Length > 0 ? "есть" : "нет")}");
+
+            var protoArgs = WarpscoutService.ScanArguments(new AppSettings
+            {
+                WarpProto = "awg31",
+                WarpJunkJc = 6,
+                WarpJunkMin = 43,
+                WarpJunkMax = 103,
+                WarpJunkI1 = "<b 0x11>"
+            });
+
+            Check("WARP: протокол и обход в команде скана",
+                protoArgs.Contains("-p awg31", StringComparison.Ordinal) &&
+                protoArgs.Contains("-jc 6", StringComparison.Ordinal) &&
+                protoArgs.Contains("-jmin 43", StringComparison.Ordinal) &&
+                protoArgs.Contains("-jmax 103", StringComparison.Ordinal) &&
+                protoArgs.Contains("-i1 \"<b 0x11>\"", StringComparison.Ordinal),
+                protoArgs);
+
             // ---------- сохранённые правила ----------
             var presetPath = Path.Combine(Paths.DataDir, "rules-preset.json");
             var hadPreset = File.Exists(presetPath);

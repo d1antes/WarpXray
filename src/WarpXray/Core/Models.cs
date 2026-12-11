@@ -102,6 +102,18 @@ public sealed class AppSettings
     public string AwgPath { get; set; } = "";
     public string WarpscoutPath { get; set; } = "";
 
+    /// <summary>Транспорт WARP для генератора: awg (AmneziaWG), awg31 (AmneziaWG 3.1) или masque.</summary>
+    public string WarpProto { get; set; } = "awg";
+
+    /// <summary>Если дефолтные параметры обфускации не проходят — подобрать рабочие через find-junk.</summary>
+    public bool WarpJunkAuto { get; set; } = true;
+
+    /// <summary>Найденные warpscout параметры обфускации (0 — не подбирались, работают дефолты).</summary>
+    public int WarpJunkJc { get; set; }
+    public int WarpJunkMin { get; set; }
+    public int WarpJunkMax { get; set; }
+    public string WarpJunkI1 { get; set; } = "";
+
     public int XraySocksPort { get; set; } = 10808;
     public int XrayHttpPort { get; set; } = 10809;
 

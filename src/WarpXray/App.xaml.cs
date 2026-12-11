@@ -75,6 +75,17 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Any(a => a.Equals("--warpjunk", StringComparison.OrdinalIgnoreCase)))
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var modeIndex = Array.FindIndex(e.Args, a => a.Equals("--warpjunk", StringComparison.OrdinalIgnoreCase));
+            var mode = modeIndex + 1 < e.Args.Length && !e.Args[modeIndex + 1].StartsWith("--", StringComparison.Ordinal)
+                ? e.Args[modeIndex + 1]
+                : "reset";
+            Shutdown(Task.Run(() => WarpJunkProbe.RunAsync(mode)).GetAwaiter().GetResult());
+            return;
+        }
+
         if (e.Args.Any(a => a.Equals("--subauto", StringComparison.OrdinalIgnoreCase)))
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -312,7 +323,7 @@ public partial class App : Application
     private void RunUiTest(MainWindow window)
     {
         var errors = new List<string>();
-        var sections = new[] { "home", "servers", "routing", "settings" };
+        var sections = new[] { "home", "servers", "warp", "routing", "settings" };
 
         foreach (var section in sections)
         {

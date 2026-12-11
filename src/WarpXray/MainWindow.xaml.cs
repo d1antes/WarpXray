@@ -64,7 +64,7 @@ public partial class MainWindow : Window
 
     public void ShowSection(string tag)
     {
-        if (tag is "routing" or "settings" or "servers" or "home")
+        if (tag is "routing" or "settings" or "servers" or "home" or "warp")
             LoadView(tag);
     }
 
@@ -94,6 +94,7 @@ public partial class MainWindow : Window
                 "servers" => new ServersView(_state),
                 "routing" => new RoutingView(_state),
                 "settings" => new SettingsView(_state),
+                "warp" => new WarpConfigView(_state),
                 _ => new MainPageView(_state)
             };
             _views[tag] = view;

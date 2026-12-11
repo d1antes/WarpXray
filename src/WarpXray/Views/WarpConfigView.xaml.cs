@@ -15,10 +15,42 @@ public partial class WarpConfigView : UserControl
     {
         InitializeComponent();
         _state = state;
-        Loaded += (_, _) => RefreshStatusAsync();
+        Loaded += (_, _) =>
+        {
+            LoadOptions();
+            RefreshStatusAsync();
+        };
     }
 
     private Window? Owner => Window.GetWindow(this);
+
+    private void LoadOptions()
+    {
+        var proto = WarpscoutService.ProtoName(_state.Settings);
+        foreach (var item in ProtoBox.Items.OfType<ComboBoxItem>())
+            if ((item.Tag as string) == proto) ProtoBox.SelectedItem = item;
+
+        JunkAutoBox.IsChecked = _state.Settings.WarpJunkAuto;
+        JunkText.Text = WarpscoutService.JunkText(_state.Settings);
+        ScanBtn.Content = $"Сканировать ({proto})";
+    }
+
+    private void Proto_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (ProtoBox.SelectedItem is not ComboBoxItem item || item.Tag is not string proto) return;
+
+        _state.Settings.WarpProto = proto;
+        _state.SaveState();
+        ScanBtn.Content = $"Сканировать ({proto})";
+        JunkText.Text = WarpscoutService.JunkText(_state.Settings);
+    }
+
+    private void JunkAuto_Changed(object sender, RoutedEventArgs e)
+    {
+        _state.Settings.WarpJunkAuto = JunkAutoBox.IsChecked == true;
+        _state.SaveState();
+        JunkText.Text = WarpscoutService.JunkText(_state.Settings);
+    }
 
     private async void RefreshStatusAsync()
     {
@@ -72,31 +104,45 @@ public partial class WarpConfigView : UserControl
 
         _busy = true;
         ScanBtn.IsEnabled = false;
+        var proto = WarpscoutService.ProtoName(_state.Settings);
         ScanStatus.Text = "скан идёт…";
-        LogBox.Text = "warpscout scan -p awg -P -exclude-node DME,LED -json";
+        LogBox.Text = "warpscout " + WarpscoutService.ScanArguments(_state.Settings);
 
         try
         {
-            var (ok, endpoints, raw) = await WarpscoutService.ScanAsync(_state.Settings);
-
-            _endpoints = endpoints;
-            EndpointList.ItemsSource = _endpoints;
-
-            if (!ok)
+            var progress = new Progress<string>(text =>
             {
-                ScanStatus.Text = "не удалось";
-                LogBox.Text = raw;
-                MessageBox.Show("Скан не дал результатов.\n\n" + FirstLine(raw), "warpscout",
+                ScanStatus.Text = text;
+                LogBox.Text = text;
+            });
+
+            var result = await WarpscoutService.ScanWithRecoveryAsync(_state.Settings, progress);
+            _state.SaveState();
+
+            _endpoints = result.Endpoints;
+            EndpointList.ItemsSource = _endpoints;
+            JunkText.Text = WarpscoutService.JunkText(_state.Settings);
+
+            if (!result.Ok)
+            {
+                ScanStatus.Text = string.IsNullOrEmpty(result.Note) ? "не удалось" : result.Note;
+                LogBox.Text = result.Raw;
+
+                var hint = string.IsNullOrEmpty(result.Note) ? "" : result.Note + "\n\n";
+                MessageBox.Show("Скан не дал результатов.\n\n" + hint + FirstLine(result.Raw), "warpscout",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
             var best = _endpoints.FirstOrDefault(e => e.IsGood) ?? _endpoints.FirstOrDefault();
             EndpointList.SelectedItem = best;
-            ScanStatus.Text = $"найдено {_endpoints.Count}, лучший {(best?.Endpoint ?? "—")}";
-            LogBox.Text = raw.Length > 4000 ? raw[^4000..] : raw;
+            ScanStatus.Text = $"найдено {_endpoints.Count}, лучший {(best?.Endpoint ?? "—")}" +
+                              (string.IsNullOrEmpty(result.Note) ? "" : $" · {result.Note}");
+            LogBox.Text = result.Raw.Length > 4000 ? result.Raw[^4000..] : result.Raw;
 
-            _state.Logs.Info("warpscout", $"Скан: найдено {_endpoints.Count} endpoint'ов, лучший {best?.Endpoint} ({best?.PingText}).");
+            _state.Logs.Info("warpscout",
+                $"Скан ({proto}): найдено {_endpoints.Count} endpoint'ов, лучший {best?.Endpoint} ({best?.PingText})." +
+                (string.IsNullOrEmpty(result.Note) ? "" : " " + result.Note));
         }
         finally
         {
@@ -137,6 +183,29 @@ public partial class WarpConfigView : UserControl
             var (ok, block, raw) = await WarpscoutService.BuildProxyBlockAsync(
                 _state.Settings, split.Value.ip, split.Value.port);
 
+            // Дефолтные параметры не проходят — один раз подбираем обход и пробуем снова.
+            if (!ok && _state.Settings.WarpJunkAuto && _state.Settings.WarpJunkJc <= 0 &&
+                WarpscoutService.ProtoName(_state.Settings) != "masque")
+            {
+                LogBox.Text = "warpscout не отдал конфиг — подбираю параметры обхода (find-junk)…";
+                var junk = await WarpscoutService.FindJunkAsync(_state.Settings);
+
+                if (junk.ok && junk.junk != null)
+                {
+                    WarpscoutService.ApplyJunk(_state.Settings, junk.junk);
+                    _state.SaveState();
+                    JunkText.Text = WarpscoutService.JunkText(_state.Settings);
+
+                    LogBox.Text = $"Обход jc {junk.junk.Jc} · {junk.junk.Jmin}–{junk.junk.Jmax} — повторяю сборку…";
+                    (ok, block, raw) = await WarpscoutService.BuildProxyBlockAsync(
+                        _state.Settings, split.Value.ip, split.Value.port);
+                }
+                else
+                {
+                    raw = raw + Environment.NewLine + Environment.NewLine + junk.raw;
+                }
+            }
+
             if (!ok)
             {
                 LogBox.Text = raw;
@@ -175,7 +244,7 @@ public partial class WarpConfigView : UserControl
 
             var profile = new Profile
             {
-                Name = $"WARP AWG · {chosen.LocationText}",
+                Name = $"WARP {WarpscoutService.ProtoDisplay(_state.Settings)} · {chosen.LocationText}",
                 Kind = ProfileKind.MihomoYaml,
                 FileName = fileName,
                 Source = "warpscout",

@@ -45,6 +45,105 @@ public static class WarpscoutService
 
     public static bool HasAccount => File.Exists(AccountFile);
 
+    /// <summary>Транспорт из настроек; всё неизвестное сводим к awg.</summary>
+    public static string ProtoName(AppSettings settings) => settings.WarpProto switch
+    {
+        "awg31" => "awg31",
+        "masque" => "masque",
+        _ => "awg"
+    };
+
+    public static string ProtoDisplay(AppSettings settings) => ProtoName(settings) switch
+    {
+        "awg31" => "AWG 3.1",
+        "masque" => "MASQUE",
+        _ => "AWG"
+    };
+
+    /// <summary>Найденные параметры обфускации в виде аргументов warpscout ("" — дефолты).</summary>
+    public static string ObfuscationArgs(AppSettings settings)
+    {
+        if (settings.WarpJunkJc <= 0) return "";
+
+        var sb = new StringBuilder();
+        sb.Append($" -jc {settings.WarpJunkJc} -jmin {Math.Max(1, settings.WarpJunkMin)}" +
+                  $" -jmax {Math.Max(settings.WarpJunkMin, settings.WarpJunkMax)}");
+        if (!string.IsNullOrWhiteSpace(settings.WarpJunkI1))
+            sb.Append($" -i1 \"{settings.WarpJunkI1}\"");
+        return sb.ToString();
+    }
+
+    /// <summary>Командная строка скана: протокол, обфускация, JSON.</summary>
+    public static string ScanArguments(AppSettings settings, string excludeNodes = "DME,LED", int sample = 5)
+    {
+        var proto = ProtoName(settings);
+        var args = $"scan -p {proto} -P";
+
+        // У MASQUE нет пула endpoint'ов и colo, поэтому выборка и исключение узлов не применимы.
+        if (proto != "masque")
+            args += $" -exclude-node {excludeNodes} -n {Math.Max(1, sample)}";
+
+        return args + ObfuscationArgs(settings) + $" -json -a \"{AccountFile}\" -no-report";
+    }
+
+    /// <summary>Параметры обфускации, найденные warpscout find-junk.</summary>
+    public sealed record JunkParams(int Jc, int Jmin, int Jmax, string I1);
+
+    /// <summary>
+    /// warpscout сам перебирает наборы джанка и I1, пока сэмпл endpoint'ов не поднимется,
+    /// и печатает готовую команду scan. Разбираем из неё параметры, чтобы подставить в скан.
+    /// </summary>
+    public static async Task<(bool ok, JunkParams? junk, string raw)> FindJunkAsync(
+        AppSettings settings, CancellationToken ct = default)
+    {
+        var exe = Locate(settings);
+        if (exe == null) return (false, null, "warpscout.exe не найден (cores\\warpscout.exe).");
+        if (!HasAccount) return (false, null, "Сначала зарегистрируйте WARP-аккаунт.");
+
+        var args = $"find-junk -n 2 -threshold 90 -gen-i1 quic -plain -a \"{AccountFile}\"";
+        var result = await ProcessRunner.RunAsync(exe, args, 600000).ConfigureAwait(false);
+        var text = (result.Combined + Environment.NewLine + result.Error).Trim();
+        var junk = ParseJunkCommand(text);
+
+        return (result.ExitCode == 0 && junk != null, junk, text);
+    }
+
+    /// <summary>Вытаскивает "-jc N -jmin N -jmax N -i1 "…"" из напечатанной warpscout команды.</summary>
+    public static JunkParams? ParseJunkCommand(string text)
+    {
+        var line = text.Split('\n')
+            .Select(l => l.Trim())
+            .LastOrDefault(l => l.Contains("-jc ", StringComparison.Ordinal) &&
+                                l.Contains("scan", StringComparison.OrdinalIgnoreCase));
+        if (line == null) return null;
+
+        var jc = Regex.Match(line, @"-jc\s+(\d+)");
+        var jmin = Regex.Match(line, @"-jmin\s+(\d+)");
+        var jmax = Regex.Match(line, @"-jmax\s+(\d+)");
+        if (!jc.Success || !jmin.Success || !jmax.Success) return null;
+
+        var i1 = Regex.Match(line, "-i1\\s+\"([^\"]*)\"");
+        return new JunkParams(
+            int.Parse(jc.Groups[1].Value, CultureInfo.InvariantCulture),
+            int.Parse(jmin.Groups[1].Value, CultureInfo.InvariantCulture),
+            int.Parse(jmax.Groups[1].Value, CultureInfo.InvariantCulture),
+            i1.Success ? i1.Groups[1].Value : "");
+    }
+
+    public static void ApplyJunk(AppSettings settings, JunkParams junk)
+    {
+        settings.WarpJunkJc = junk.Jc;
+        settings.WarpJunkMin = junk.Jmin;
+        settings.WarpJunkMax = junk.Jmax;
+        settings.WarpJunkI1 = junk.I1;
+    }
+
+    public static string JunkText(AppSettings settings) =>
+        settings.WarpJunkJc <= 0
+            ? "обход: дефолтные параметры warpscout"
+            : $"обход: jc {settings.WarpJunkJc} · {settings.WarpJunkMin}–{settings.WarpJunkMax}" +
+              (string.IsNullOrWhiteSpace(settings.WarpJunkI1) ? " · без своего I1" : " · подобранный I1");
+
     public static async Task<string> VersionAsync(AppSettings settings)
     {
         var exe = Locate(settings);
@@ -74,7 +173,7 @@ public static class WarpscoutService
         if (exe == null) return (false, new List<WarpscoutEndpoint>(), "warpscout.exe не найден.");
         if (!HasAccount) return (false, new List<WarpscoutEndpoint>(), "Сначала зарегистрируйте WARP-аккаунт.");
 
-        var args = $"scan -p awg -P -exclude-node {excludeNodes} -n {sample} -json -a \"{AccountFile}\" -no-report";
+        var args = ScanArguments(settings, excludeNodes, sample);
         var result = await ProcessRunner.RunAsync(exe, args, 900000).ConfigureAwait(false);
 
         var json = ExtractJson(result.Combined);
@@ -95,6 +194,46 @@ public static class WarpscoutService
         }
     }
 
+    /// <summary>Результат скана с пометкой, пришлось ли подбирать обход.</summary>
+    public sealed record ScanOutcome(bool Ok, List<WarpscoutEndpoint> Endpoints, string Raw, string Note);
+
+    /// <summary>
+    /// Скан с авто-восстановлением: если дефолтные параметры обфускации не проходят
+    /// (warpscout: «no working endpoints»), один раз запускаем find-junk, сохраняем
+    /// найденный набор в настройках и повторяем скан.
+    /// </summary>
+    public static async Task<ScanOutcome> ScanWithRecoveryAsync(AppSettings settings,
+        IProgress<string>? progress = null, CancellationToken ct = default)
+    {
+        var first = await ScanAsync(settings, ct: ct).ConfigureAwait(false);
+        if (first.ok && first.endpoints.Count > 0)
+            return new ScanOutcome(true, first.endpoints, first.raw, "");
+
+        if (!settings.WarpJunkAuto)
+            return new ScanOutcome(false, first.endpoints, first.raw, "авто-подбор обхода выключен");
+
+        if (ProtoName(settings) == "masque")
+            return new ScanOutcome(false, first.endpoints, first.raw,
+                "MASQUE заблокирован в этой сети — попробуйте awg или awg31");
+
+        progress?.Report("дефолтные параметры не проходят — подбираю обход (find-junk)…");
+        var junk = await FindJunkAsync(settings, ct).ConfigureAwait(false);
+
+        if (!junk.ok || junk.junk == null)
+            return new ScanOutcome(false, first.endpoints, first.raw + Environment.NewLine + junk.raw,
+                "подбор обхода не удался");
+
+        ApplyJunk(settings, junk.junk);
+        var found = $"jc {junk.junk.Jc} · {junk.junk.Jmin}–{junk.junk.Jmax}";
+        progress?.Report($"нашёл обход {found} — повторяю скан…");
+
+        var second = await ScanAsync(settings, ct: ct).ConfigureAwait(false);
+        var ok = second.ok && second.endpoints.Count > 0;
+
+        return new ScanOutcome(ok, second.endpoints, second.raw,
+            ok ? $"подобран обход {found}" : $"подобранный обход {found} тоже не дал endpoint'ов");
+    }
+
     /// <summary>Готовый блок proxies для mihomo для конкретного endpoint'а.</summary>
     public static async Task<(bool ok, string yaml, string raw)> BuildProxyBlockAsync(
         AppSettings settings, string ip, int port, CancellationToken ct = default)
@@ -109,8 +248,8 @@ public static class WarpscoutService
         try
         {
             // Пишем конфиг в файл: в stdout warpscout подмешивает прогресс скана.
-            var args = $"scan -p awg -P -target {ip} -port {port} -conf \"{temp}\" -conf-type mihomo " +
-                       $"-a \"{AccountFile}\" -no-report";
+            var args = $"scan -p {ProtoName(settings)} -P -target {ip} -port {port} -conf \"{temp}\" " +
+                       $"-conf-type mihomo{ObfuscationArgs(settings)} -a \"{AccountFile}\" -no-report";
             var result = await ProcessRunner.RunAsync(exe, args, 300000).ConfigureAwait(false);
 
             var text = File.Exists(temp) ? (await File.ReadAllTextAsync(temp).ConfigureAwait(false)).Trim() : "";
